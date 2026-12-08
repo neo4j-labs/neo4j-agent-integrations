@@ -20,7 +20,7 @@
 - MCP docs: [mastra.ai/docs/connections/mcp](https://mastra.ai/docs/connections/mcp)
 - Neo4j Agent Memory for Mastra: [neo4j.com/labs/agent-memory/how-to/typescript/mastra](https://neo4j.com/labs/agent-memory/how-to/typescript/mastra/)
 
-> **Status of this folder.** This README documents the integration patterns. One runnable project, [neo4j-workspace-skills/](./neo4j-workspace-skills/), covers extension points 6 (workspace skill in a sandbox) and 4a (NAMS as the agent's Mastra memory). The other snippets were typechecked against `@mastra/core` 1.85.0 and their Cypher was run against the demo database, but they have not been run as agents. The memory plan is in [MEMORY_INTEGRATION.md](./MEMORY_INTEGRATION.md) and its tasks in [MEMORY_TASKS.md](./MEMORY_TASKS.md). See [Status](#status).
+> **Status of this folder.** This README documents the integration patterns. One runnable project, [neo4j-workspace-skills/](./neo4j-workspace-skills/), covers extension points 6 (workspace skill in a sandbox) and 4a (NAMS as the agent's Mastra memory), plus a NAMS processor beside Mastra's own memory, three memory tools and a domain ontology for NAMS. The other snippets were typechecked against `@mastra/core` 1.85.0 and their Cypher was run against the demo database, but they have not been run as agents. The memory plan is in [MEMORY_INTEGRATION.md](./MEMORY_INTEGRATION.md) and its tasks in [MEMORY_TASKS.md](./MEMORY_TASKS.md). See [Status](#status).
 
 ## Architecture
 
@@ -50,7 +50,7 @@ graph TD
     p4 -->|REST| nams[("NAMS<br/>memory graph")]
 ```
 
-The adapters we would build (a Neo4j vector store, a Memory storage adapter and NAMS processors) are listed under [Additional Integration Opportunities](#additional-integration-opportunities); the memory ones are planned in [MEMORY_INTEGRATION.md](./MEMORY_INTEGRATION.md).
+The adapters we would build (a Neo4j vector store and a Memory storage adapter) are listed under [Additional Integration Opportunities](#additional-integration-opportunities); the memory ones are planned in [MEMORY_INTEGRATION.md](./MEMORY_INTEGRATION.md).
 
 ## Installation
 
@@ -371,9 +371,9 @@ const workspace = new Workspace({
 | **No Neo4j adapters in Mastra** | No Neo4j vector store and no Neo4j storage adapter. Mastra keeps new adapters out of its monorepo ([#3465](https://github.com/mastra-ai/mastra/issues/3465)), so they have to be published separately |
 | **GraphRAG is Python-only** | `neo4j-graphrag` has no TypeScript package; the retrievers here are hand-written Cypher |
 | **A NAMS key belongs to one workspace** | `workspaceId` must be the key's own workspace or left out; another workspace's id is answered with `403 this key is bound to a different workspace` |
-| **No published NAMS `Memory` for Mastra** | `NamsMemory` in the runnable project is a `MastraMemory` subclass, not a package. A storage adapter on NAMS is blocked by missing `listMessagesById` and `updateMessages` |
+| **No published NAMS memory for Mastra** | `NamsMemory`, the NAMS processor and the memory tools in the runnable project are not a package. A storage adapter on NAMS is blocked by missing `listMessagesById` and `updateMessages` |
 | **AI SDK v7 tools** | Mastra's `ToolsInput` types accept AI SDK v4/v5 tools. NAMS tools mode (`toolsWithMcp()`) returns AI SDK v7 tools, which need a cast or a `createTool` wrapper |
-| **One memory per agent** | Use `NamsMemory` or the middleware, not both: each saves the turn, so it would be stored twice |
+| **One NAMS writer per agent** | Use `NamsMemory`, the NAMS processor or the middleware, not two of them: each saves the turn, so it would be stored twice |
 | **Embedding model** | The demo `news` index was built with `text-embedding-ada-002`; other models return poor matches against it |
 | **Integer parameters** | Pass `LIMIT` and `topK` values as `neo4j.int(n)` |
 | **Edge runtimes** | The Neo4j driver needs a long-lived TCP connection; run Mastra on the Node.js runtime |
@@ -385,7 +385,7 @@ What we would build next. Items 3 and 4 are planned in **[MEMORY_INTEGRATION.md]
 1. **`Neo4jVector`**: a `MastraVector` with an optional retrieval query, so Neo4j works in `createVectorQueryTool`, `createGraphRAGTool` and semantic recall.
 2. **A persistent graph behind `createGraphRAGTool`**, replacing the similarity graph rebuilt in memory on every request.
 3. **A Neo4j storage adapter for Mastra Memory**, on a Neo4j database directly, or on NAMS once the API gaps are closed.
-4. **NAMS input and output processors**, so recall and capture work the way Mastra's own memory does, for any model provider.
+4. **Publishing the NAMS processor and memory tools.** Both are built in the runnable project and run beside Mastra's own memory, for any model provider. They are not a package yet.
 5. **The experimental `knowledge` storage domain**: pages, notes and links are a graph.
 
 ## Status
@@ -396,7 +396,10 @@ What we would build next. Items 3 and 4 are planned in **[MEMORY_INTEGRATION.md]
 - ✅ `Neo4jMastraMemory` thread adapter, shipped in `@neo4j-labs/agent-memory` 0.6.0 (typechecked, not run here)
 - ✅ `NamsMemory` as the agent's Mastra memory: stores and recalls across sessions on the sandbox agent, with NAMS conversations as Studio threads ([neo4j-workspace-skills/](./neo4j-workspace-skills/))
 - ✅ NAMS middleware as a Mastra model: ran live on the same agent before it moved to `NamsMemory`; not visible in Studio's Memory panel
-- ⚠️ NAMS tools mode: AI SDK v7 tool types need a cast
+- ✅ NAMS processor beside Mastra's own `Memory`, with Observational Memory on: recall across sessions, each turn saved once ([neo4j-workspace-skills/](./neo4j-workspace-skills/), `NAMS_MODE=processors`)
+- ✅ Memory tools built with `createTool`: `memory-search`, `memory-remember`, `memory-graph` (a read-only Cypher query over the user's memory graph)
+- ⚠️ `companies` ontology for NAMS, with the labels of the companies graph: compared and previewed live; the switch that activates it has not been run on the workspace
+- ⚠️ NAMS tools mode from `nams-ai-provider` (`toolsWithMcp()`): AI SDK v7 tool types need a cast. The tools above do not use it
 - ✅ `neo4j-cypher` workspace skill, run by an agent in local and Docker sandboxes ([neo4j-workspace-skills/](./neo4j-workspace-skills/))
 - ❌ Neo4j vector store, Mastra Memory storage adapter, NAMS processors (proposed)
 - 🔄 Runnable examples for extension points 1, 2, 3 and 5 (only 4a and 6 have one)

@@ -1,5 +1,5 @@
 import { describeError, getNamsClient } from '../src/memory/nams';
-import { THREAD_KEY } from '../src/memory/nams-memory';
+import { THREAD_KEY } from '../src/memory/conversations';
 import { parseArgs } from './args';
 
 const { userId, threadId } = parseArgs();

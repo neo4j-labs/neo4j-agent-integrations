@@ -2,7 +2,12 @@
 
 A Neo4j skill that any Mastra agent can use through a [Workspace](https://mastra.ai/docs/sandbox/overview), with no Neo4j code in the agent. The agent reads `SKILL.md`, then runs the skill's scripts in a sandbox: on the host (`LocalSandbox`) or in a Docker container (`@mastra/docker`).
 
-The same agent gets its memory from [NAMS](https://memory.neo4jlabs.com) (Neo4j Agent Memory) through Mastra's own `memory` setting: a thread is a NAMS conversation, and each turn recalls what NAMS knows about the user and saves the turn. See [Memory](#memory-nams).
+The same agent gets its memory from [NAMS](https://memory.neo4jlabs.com) (Neo4j Agent Memory). NAMS attaches in one of two ways, chosen with `NAMS_MODE`:
+
+- `memory` (default): NAMS is the agent's Mastra `memory`. A thread is a NAMS conversation, and each turn recalls what NAMS knows about the user and saves the turn. See [Memory](#memory-nams).
+- `processors`: Mastra's own `Memory` keeps the thread, and a NAMS processor beside it adds long-term recall and saves each turn. See [Beside Mastra's own memory](#beside-mastras-own-memory-nams_modeprocessors).
+
+In both modes the agent has three [memory tools](#memory-tools), and NAMS can extract with a [companies ontology](#domain-ontology) that uses the labels of the companies graph.
 
 ```
 skills/neo4j-cypher/
@@ -13,8 +18,14 @@ skills/neo4j-cypher/
   references/cypher-patterns.md duplicate names, counting, paths, optional parts
 src/workspace.ts                Workspace = read-only filesystem + sandbox + skills
 src/memory/nams-memory.ts       NamsMemory: a Mastra memory class kept in NAMS
+src/memory/processors.ts        the NAMS processor: recall before the model, save after
+src/memory/tools.ts             memory-search, memory-remember, memory-graph
+src/memory/conversations.ts     which NAMS conversation belongs to which Mastra thread
+src/memory/mastra.ts            Mastra's own Memory on LibSQL, for NAMS_MODE=processors
+src/memory/ontology.ts          the companies ontology, and the switch between it and nams-default
 src/memory/reasoning.ts         each turn saved as a NAMS reasoning trace
-src/memory/nams.ts              namsMemory(): the agent's memory, off without a key
+src/memory/rest.ts              NAMS REST calls the SDK does not cover
+src/memory/nams.ts              the NAMS memory, processor and tools, off without a key
 src/memory/scope.ts             scripts: user and thread into Mastra's request context
 src/memory/health.ts            check:nams: key, workspace database, extraction worker
 src/mastra/agents/graph-agents.ts  one agent per sandbox, same instructions
@@ -138,6 +149,8 @@ npm run check:nams                  # 0 ok · 1 key rejected or unreachable · 2
 npm run chat -- --sandbox docker --user alice   # a thread NAMS remembers; --thread <id> continues one
 npm run check:memory                # session 1 states a fact; a new process and thread recalls it
 npm run reasoning -- --user alice   # the reasoning steps and tool calls NAMS holds for a thread
+npm run ontology -- --preview       # the active ontology against the companies graph; --use companies|default switches
+NAMS_MODE=processors npm run check:memory   # the same check with Mastra Memory keeping the thread
 npm run dev                         # Studio at http://localhost:4111, both agents listed
 npm run typecheck && npm test       # offline
 ```
@@ -204,6 +217,9 @@ The model is a plain AI SDK model with no wrapper.
 | `NAMS_ENDPOINT` | Optional, defaults to `https://memory.neo4jlabs.com/v1`. |
 | `NAMS_USER_ID` | User for the scripts and for every Studio request (`mastra-demo-user` by default). |
 | `NAMS_MEMORY=off` | Turns memory off while keeping the key. |
+| `NAMS_MODE` | `memory` (default): NAMS is the agent's memory. `processors`: Mastra `Memory` keeps the thread and NAMS runs beside it. |
+| `MASTRA_OM=on` | With `NAMS_MODE=processors`: turns on Mastra's Observational Memory. `MASTRA_OM_TOKENS` sets its message threshold (default 30000). |
+| `MASTRA_MEMORY_DB` | With `NAMS_MODE=processors`: absolute path of the LibSQL file for Mastra's memory. Default `mastra-memory.db` in this folder. |
 
 - **Whose memory.** The user is Mastra's resource id and the conversation is its thread, set by the server or the calling script, never by the model. The scripts put both in the request context (`mastra__resourceId`, `mastra__threadId`); Mastra requires them together, so `ask` and `chat` start a new thread unless you pass `--thread`. The dev server sets the resource to `NAMS_USER_ID` on every request ([src/mastra/index.ts](./src/mastra/index.ts)), which stands in for sign-in: Studio and the scripts share one memory.
 - **Nothing in the sandbox.** Memory runs in the host process. The sandbox gets no NAMS setting, and `check:skill` verifies that.
@@ -243,7 +259,108 @@ Studio sees the memory, because it is on the agent's `memory` setting. Checked a
 - Opening a thread loads its messages from NAMS.
 - A message sent the way Studio sends it (`POST /api/agents/:id/send-message`) created a conversation for a new thread, and a second message in that thread was answered from the first. NAMS stored the plain text the user typed.
 
-These were API calls, not clicks in the Studio UI. Conversations saved before this change have no title, so Studio lists them without one.
+After the processor and tools were added, the status, thread list and message calls were run again against a fresh dev server with the same results, and the agent listed the three memory tools. These were API calls, not clicks in the Studio UI. Conversations saved before this change have no title, so Studio lists them without one.
+
+### Beside Mastra's own memory (`NAMS_MODE=processors`)
+
+```ts
+const nams = namsProcessor();   // undefined without NAMS_API_KEY
+
+new Agent({
+  model: openai(modelId()),
+  memory: mastraMemory(),       // Mastra's Memory on LibSQL: thread history, Observational Memory if on
+  inputProcessors: [nams],
+  outputProcessors: [nams],
+  tools: namsTools(),
+  workspace: createWorkspace(kind),
+});
+```
+
+Mastra's `Memory` is untouched: it stores the thread, with tool calls, and loads its history. The NAMS processor ([src/memory/processors.ts](./src/memory/processors.ts)) is the same one `NamsMemory` uses, without the history part. Before the model it adds what NAMS recalls about the user as a system message. After the answer it saves the user's text and the final answer to NAMS, once, and the reasoning trace. So the thread lives in Mastra, and the long-term graph of the user lives in NAMS.
+
+Checked live on 2026-12-08:
+
+- `NAMS_MODE=processors npm run check:memory` passes: a new process and thread recalled the fact from session 1.
+- After two turns in one thread, Mastra's LibSQL file held the thread with 4 messages (tool calls included), and NAMS held one conversation with each turn once plus the fact the agent chose to remember.
+- With `MASTRA_OM=on MASTRA_OM_TOKENS=1500`, three turns in one thread produced an Observational Memory record for the thread in `mastra_observational_memory`, and NAMS held the same three turns (6 messages).
+
+Use one mode, not both: `NamsMemory` and the processor each save the turn, so together NAMS would hold it twice.
+
+### Memory tools
+
+`namsTools()` ([src/memory/tools.ts](./src/memory/tools.ts)) gives the agent three tools in both modes. The user always comes from the request, never from the tool's input.
+
+| Tool | What it does | NAMS call |
+|---|---|---|
+| `memory-search` | Searches this user's earlier sessions when the recalled memory does not cover the question | `retrieveMemories` from `@neo4j-labs/nams-ai-provider` |
+| `memory-remember` | Saves one durable fact about the user as a sentence. NAMS extracts entities and relationships from it in the background | Adds a `Remembered: …` message to the thread's conversation |
+| `memory-graph` | Lists the people, companies, places and topics from this user's conversations, how often each came up and how they connect | One read-only Cypher query through `POST /v1/query` |
+
+`memory-graph` only returns entities that a conversation of this user mentions, and only relationships between two such entities. Extracted entities carry no user id in NAMS (seen 2026-12-08), so the query starts from the user's `Conversation` nodes.
+
+Run live on 2026-12-08, in a new thread for a user whose earlier thread said "I cover EV battery suppliers for a fund in Munich. I am looking at Siemens and its competitor ABB":
+
+```
+== local sandbox · memory on: Which companies and topics have come up in my earlier conversations, and how are they connected? Then tell me one more competitor of the main company from the companies graph.
+  → skill {"name":"neo4j-cypher"}
+  → memoryGraph {"entity":""}
+  → mastra_workspace_execute_command … schema.mjs
+  → mastra_workspace_execute_command … MATCH (o:Organization {name: $name})-[:HAS_COMPETITOR]-(c:Organization) …
+
+From your earlier conversations, these companies and topics came up: Siemens, ABB, EV battery suppliers, EV, Munich, your fund.
+In the companies graph, another Siemens competitor is Schneider Electric.
+[6 steps · 6 tool calls · 34139 tokens (33117 in, 1022 out) · 54.1s]
+```
+
+The answer is shortened here. The agent took the company from the memory graph and the new competitor from the companies graph. Afterwards the memory graph also held `Schneider Electric`, linked to `Siemens`: what the agent found in the companies graph became part of the user's memory.
+
+A tool that fails returns an error the model can read (`Long-term memory is unavailable right now…`) and logs one `[nams] …` line.
+
+### Domain ontology
+
+NAMS extracts entities and relationships with the workspace's active ontology. The default, `nams-default`, is general and software-flavoured (`SoftwareTool`, `API`, `Database`, `Framework`, …). [src/memory/ontology.ts](./src/memory/ontology.ts) defines a `companies` ontology whose entity types and relationship types are the labels and relationship types of the companies graph, plus three that describe the user (`WORKS_FOR`, and `INTERESTED_IN` to an organization or an industry).
+
+```bash
+npm run ontology                       # which ontology is active, and how it lines up with the companies graph
+npm run ontology -- --preview "text"   # what NAMS would extract from the text with each ontology; nothing is saved
+npm run ontology -- --use companies    # switch the workspace to the companies ontology (creates it the first time)
+npm run ontology -- --use default      # switch back to nams-default
+npm run ontology -- --use companies --update   # after editing ontology.ts: save a new revision, then switch
+```
+
+`--use` changes the workspace for everything that writes to it. New messages are extracted with the active ontology; entities already stored keep their types. Both ontologies stay in the workspace, and `--use` only moves the active one.
+
+`npm run ontology -- --preview`, run on 2026-12-08 against the live companies graph and NAMS (shortened):
+
+```
+Active ontology "nams-default" against the companies graph
+  labels also in the graph         2 of 13: Person, Organization
+  relationships also in the graph  0 of 14
+
+Companies ontology (in this repo, not active) against the companies graph
+  labels also in the graph         5 of 5: Organization, Person, City, Country, IndustryCategory
+  relationships also in the graph  12 of 15
+  only in memory         (:Person)-[:WORKS_FOR]->(:Organization), (:Person)-[:INTERESTED_IN]->(:Organization), (:Person)-[:INTERESTED_IN]->(:IndustryCategory)
+  only in the graph      :Article, :Chunk, :Fewshot, (:Article)-[:HAS_CHUNK]->(:Chunk), (:Article)-[:MENTIONS]->(:Organization)
+
+Text: I cover EV battery suppliers for a fund in Munich. Siemens is headquartered in Munich, Germany and competes with ABB. Roland Busch is the CEO of Siemens.
+
+Extracted with the active ontology (nams-default); nothing is saved
+  entities       concept:EV, location:Munich, location:Germany, organization:Siemens, organization:ABB, person:Roland Busch
+  relationships  (Roland Busch)-[WORKS_AT]->(Siemens), (Siemens)-[FOUNDED_BY]->(Roland Busch), (Munich)-[LOCATED_IN]->(Germany), (Siemens)-[HEADQUARTERED_IN]->(Munich), (Siemens)-[COMPETES_WITH]->(ABB)
+
+Extracted with the companies ontology; nothing is saved
+  entities       industrycategory:EV battery, organization:Siemens, organization:ABB, person:Roland Busch, city:Munich, country:Germany
+  relationships  (Roland Busch)-[HAS_CEO]->(Siemens), (Roland Busch)-[HAS_CATEGORY]->(Siemens), (Siemens)-[IN_COUNTRY]->(Munich, Germany), (Munich)-[IN_COUNTRY]->(Munich, Germany), (Siemens)-[HAS_PARENT]->(Munich, Germany), (Siemens)-[HAS_COMPETITOR]->(ABB), (Siemens)-[HAS_CEO]->(Roland Busch), (Siemens)-[IN_CITY]->(Munich), (Siemens)-[IN_COUNTRY]->(Germany), (Munich)-[IN_COUNTRY]->(Germany)
+```
+
+With the companies ontology all six entities get a type that is a label in the companies graph (`City`, `Country`, `IndustryCategory` instead of `Location` and `Concept`), and `(Siemens)-[HAS_COMPETITOR]->(ABB)` is written the way the graph writes it. So the agent can take a name and type from `memory-graph` and use them in a Cypher query unchanged.
+
+What to know about it:
+
+- **The switch has not been run on the workspace.** The view and the preview above are live. `--use` is covered by offline tests against a stubbed API only, and the workspace is still on `nams-default`.
+- **Entity types are the reliable part; relationships are not yet.** Of the ten relationships above, four are right (`HAS_COMPETITOR`, `HAS_CEO` from Siemens, `IN_CITY`, and Munich `IN_COUNTRY` Germany). The others point the wrong way, use a type between the wrong kinds of entity, or point at a made-up `Munich, Germany`. The preview does not enforce the source and target types the ontology declares. With the default ontology the same text gave `(Siemens)-[FOUNDED_BY]->(Roland Busch)`, which the text does not say. A model does the extraction, so the output changes between runs.
+- **Memory and the companies graph are two databases.** They are not joined by a stored link. The agent joins them by name and label.
 
 ## Trade-offs against typed tools
 
@@ -254,5 +371,6 @@ These were API calls, not clicks in the Studio UI. Conversations saved before th
 ## Not done yet
 
 - A click-through of memory in the Studio UI (the API it calls is checked, see [Memory in Studio](#memory-in-studio)).
-- Memory tools (`search-memory`, `remember`) for the model to call itself.
+- Running `npm run ontology -- --use companies` on the workspace, and a before-and-after comparison of what NAMS then stores.
+- The NAMS processor, tools and `NamsMemory` as an npm package. They live in this project's `src/memory/`.
 - Publishing `skills/` as an npm package so agents can use `skills: ['node_modules/@neo4j-labs/...']`.

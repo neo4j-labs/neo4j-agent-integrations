@@ -1,7 +1,7 @@
 import type { MemoryClient } from '@neo4j-labs/agent-memory';
 import type { NamsConfig } from '@neo4j-labs/nams-ai-provider';
+import { namsCall } from './rest';
 
-const DEFAULT_ENDPOINT = 'https://memory.neo4jlabs.com/v1';
 const LIMITS = { task: 500, reasoning: 2000, result: 500, toolResult: 2000 };
 
 export interface ModelStep {
@@ -55,13 +55,7 @@ export async function recordTrace({ client, config, conversationId, task, steps 
   const recorded = traceSteps(steps);
   if (!recorded.length) return;
 
-  const post = async (path: string, body: unknown): Promise<{ id: string }> => {
-    const headers: Record<string, string> = { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' };
-    if (config.workspaceId) headers['X-Workspace-Id'] = config.workspaceId;
-    const res = await fetch(`${(config.endpoint ?? DEFAULT_ENDPOINT).replace(/\/$/, '')}${path}`, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
-    if (!res.ok) throw Object.assign(new Error(`POST ${path} failed: ${await res.text()}`), { statusCode: res.status });
-    return res.json();
-  };
+  const post = (path: string, body: unknown) => namsCall<{ id: string }>(config, 'POST', path, body);
 
   const trace = await post('/reasoning/traces', { conversationId, task: cap(task, LIMITS.task), metadata: { source: 'mastra' } });
   for (const { toolCalls, ...step } of recorded) {

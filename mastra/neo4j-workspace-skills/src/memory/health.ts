@@ -1,19 +1,12 @@
 import { namsConfig } from '../config';
 import { describeError, getNamsClient } from './nams';
-
-const DEFAULT_ENDPOINT = 'https://memory.neo4jlabs.com/v1';
+import { namsRequest } from './rest';
 
 export type NamsHealth =
   | { ok: true; detail: string }
   | { ok: false; reason: 'off' | 'unreachable' | 'auth' | 'database' | 'stalled'; detail: string };
 
-async function get(path: string) {
-  const { apiKey, endpoint, workspaceId } = namsConfig()!;
-  const headers: Record<string, string> = { Authorization: `Bearer ${apiKey}` };
-  if (workspaceId) headers['X-Workspace-Id'] = workspaceId;
-  const res = await fetch(`${(endpoint ?? DEFAULT_ENDPOINT).replace(/\/$/, '')}${path}`, { headers, signal: AbortSignal.timeout(20_000) });
-  return { status: res.status, body: await res.json().catch(() => ({})) };
-}
+const get = (path: string) => namsRequest(namsConfig()!, 'GET', path);
 
 export function extractionStates(body: unknown): { status: string; attempts?: number }[] {
   const found: { status: string; attempts?: number }[] = [];

@@ -6,9 +6,12 @@ import { namsConfig, neo4jSandboxEnv } from '../src/config';
 import { createGraphAgent } from '../src/mastra/agents/graph-agents';
 import { extractionStates, failure, isStalled } from '../src/memory/health';
 import { memoryEnabled, namsMemory } from '../src/memory/nams';
-import { formatMemories, NamsMemory, THREAD_KEY } from '../src/memory/nams-memory';
+import { THREAD_KEY } from '../src/memory/conversations';
+import { NamsMemory } from '../src/memory/nams-memory';
+import { formatMemories } from '../src/memory/processors';
 import { traceSteps, type TraceInput } from '../src/memory/reasoning';
 import { scopeContext } from '../src/memory/scope';
+import { fakeNams, userMessage } from './fake-nams';
 
 const KEYS = ['NAMS_API_KEY', 'NAMS_MEMORY', 'NAMS_WORKSPACE_ID', 'NAMS_USER_ID', 'OPENAI_API_KEY'];
 let saved: Record<string, string | undefined>;
@@ -21,32 +24,6 @@ beforeEach(() => {
 afterEach(() => {
   for (const k of KEYS) saved[k] === undefined ? delete process.env[k] : (process.env[k] = saved[k]);
 });
-
-function fakeNams() {
-  const conversations: { id: string; userId: string; metadata: Record<string, unknown>; createdAt: string; messages: { id: string; role: 'user' | 'assistant'; content: string; timestamp: string }[] }[] = [];
-  const missing = () => Promise.reject(Object.assign(new Error('conversation not found'), { statusCode: 404 }));
-  const byId = (id: string) => conversations.find((c) => c.id === id);
-  const shortTerm = {
-    createConversation: async ({ userId, metadata = {} }: { userId: string; metadata?: Record<string, unknown> }) => {
-      const conversation = { id: `conv-${conversations.length + 1}`, userId, metadata, createdAt: '2026-12-08T10:00:00Z', messages: [] };
-      conversations.push(conversation);
-      return conversation;
-    },
-    getConversationMetadata: async (id: string) => byId(id) ?? missing(),
-    getConversation: async (id: string, { limit = 100 } = {}) => ({ ...byId(id)!, messages: byId(id)!.messages.slice(-limit) }),
-    listConversations: async ({ userId }: { userId?: string } = {}) => conversations.filter((c) => !userId || c.userId === userId),
-    addMessage: async (id: string, role: 'user' | 'assistant', content: string) => {
-      const message = { id: `m-${byId(id)!.messages.length + 1}`, role, content, timestamp: '2026-12-08T10:00:01Z' };
-      byId(id)!.messages.push(message);
-      return message;
-    },
-    deleteConversation: async (id: string) => void conversations.splice(conversations.indexOf(byId(id)!), 1),
-  };
-  return { conversations, client: { shortTerm } as unknown as MemoryClient };
-}
-
-const userMessage = (text: string, role: 'user' | 'signal' = 'user') =>
-  ({ id: 'in-1', role, ...(role === 'signal' ? { type: 'user' } : {}), createdAt: new Date(), content: { format: 2, parts: [{ type: 'text', text }] } }) as MastraDBMessage;
 
 async function turn(memory: NamsMemory, { thread, user, message, answer }: { thread: string; user: string; message: MastraDBMessage; answer: string }) {
   const requestContext = new RequestContext();

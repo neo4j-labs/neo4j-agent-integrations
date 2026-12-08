@@ -35,4 +35,22 @@ export const namsConfig = () => {
   return { apiKey, endpoint: env('NAMS_ENDPOINT'), workspaceId: env('NAMS_WORKSPACE_ID') };
 };
 
+export const NAMS_MODES = ['memory', 'processors'] as const;
+export type NamsMode = (typeof NAMS_MODES)[number];
+
+export const namsMode = (): NamsMode => {
+  const mode = env('NAMS_MODE') ?? 'memory';
+  if (!NAMS_MODES.includes(mode as NamsMode)) throw new Error(`NAMS_MODE must be one of ${NAMS_MODES.join(', ')}`);
+  return mode as NamsMode;
+};
+
+export const observationalMemory = () => {
+  if (env('MASTRA_OM') !== 'on') return undefined;
+  const messageTokens = Number(env('MASTRA_OM_TOKENS') ?? 30_000);
+  if (!Number.isFinite(messageTokens) || messageTokens < 100) throw new Error('MASTRA_OM_TOKENS must be a number of tokens, 100 or more');
+  return { messageTokens };
+};
+
+export const mastraMemoryFile = () => env('MASTRA_MEMORY_DB') ?? join(projectRoot, 'mastra-memory.db');
+
 export const defaultUserId = () => env('NAMS_USER_ID') ?? 'mastra-demo-user';

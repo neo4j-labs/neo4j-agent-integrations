@@ -12,6 +12,7 @@
     "check:nams": "tsx scripts/check-nams.ts",
     "check:memory": "tsx scripts/check-memory.ts",
     "reasoning": "tsx scripts/reasoning.ts",
+    "ontology": "tsx scripts/ontology.ts",
     "typecheck": "tsc",
     "test": "vitest run"
   },
@@ -22,10 +23,13 @@
     "@ai-sdk/openai": "^4.0.129",
     "@mastra/core": "^1.87.0",
     "@mastra/docker": "^0.14.1",
+    "@mastra/libsql": "^1.33.0",
+    "@mastra/memory": "^1.42.0",
     "@mastra/observability": "^1.24.4",
     "@neo4j-labs/agent-memory": "^0.6.0",
     "@neo4j-labs/nams-ai-provider": "^0.5.0",
-    "ai": "^7.1.1"
+    "ai": "^7.1.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
