@@ -1,0 +1,37 @@
+{
+  "name": "mastra-neo4j-workspace-skills",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Neo4j skills for Mastra Workspaces: one generic agent, Cypher scripts run in a sandbox, NAMS as the agent's Mastra memory",
+  "type": "module",
+  "scripts": {
+    "dev": "mastra dev",
+    "ask": "tsx scripts/ask.ts",
+    "chat": "tsx scripts/chat.ts",
+    "check:skill": "tsx scripts/check-skill.ts",
+    "check:nams": "tsx scripts/check-nams.ts",
+    "check:memory": "tsx scripts/check-memory.ts",
+    "reasoning": "tsx scripts/reasoning.ts",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "^4.0.129",
+    "@mastra/core": "^1.87.0",
+    "@mastra/docker": "^0.14.1",
+    "@mastra/observability": "^1.24.4",
+    "@neo4j-labs/agent-memory": "^0.6.0",
+    "@neo4j-labs/nams-ai-provider": "^0.5.0",
+    "ai": "^7.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "mastra": "^1.41.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
