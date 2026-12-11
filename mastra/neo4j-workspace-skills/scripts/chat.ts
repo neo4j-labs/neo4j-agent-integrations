@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { RequestContext } from '@mastra/core/request-context';
 import { createGraphAgent } from '../src/mastra/agents/graph-agents';
@@ -11,7 +10,7 @@ const { sandboxes, userId, threadId } = parseArgs();
 const agent = createGraphAgent(sandboxes[0]);
 const workspace = await agent.getWorkspace();
 
-const thread = threadId ?? randomUUID();
+const thread = threadId ?? crypto.randomUUID();
 console.log(`${sandboxes[0]} sandbox · user ${userId} · memory ${memoryEnabled() ? `on (thread ${thread})` : 'off'}\nType a message, or "exit".\n`);
 
 const messages: ({ role: 'user'; content: string } | { role: 'assistant'; content: string })[] = [];

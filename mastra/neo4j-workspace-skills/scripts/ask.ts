@@ -6,7 +6,7 @@ import { parseArgs } from './args';
 import { turnStats } from './stats';
 
 const { sandboxes, question, userId, threadId } = parseArgs();
-const ask = question || 'Which industries is Siemens in, and who are three of its competitors?';
+const ask = question || 'Which industry is New Energy Group in, which cities is it in, and which company has it as a subsidiary?';
 
 for (const kind of sandboxes) {
   console.log(`\n== ${kind} sandbox · memory ${memoryEnabled() ? `on (user ${userId})` : 'off'}: ${ask}`);

@@ -1,5 +1,4 @@
-import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { namsConfig, neo4jSandboxEnv, projectRoot } from '../src/config';
 import { describeError } from '../src/memory/nams';
 import {
@@ -15,7 +14,7 @@ import {
   type OntologyDocument,
 } from '../src/memory/ontology';
 
-const SAMPLE = 'I cover EV battery suppliers for a fund in Munich. Siemens is headquartered in Munich, Germany and competes with ABB. Roland Busch is the CEO of Siemens.';
+const SAMPLE = 'New Energy Group is a software company based in Rome, Italy, and one of the Software Companies. It is also in Buenos Aires, Argentina. New Energy Group is a subsidiary of Accenture.';
 
 const argv = process.argv.slice(2);
 const flag = (name: string) => argv.includes(name);
@@ -34,9 +33,8 @@ if (!config) {
 }
 
 function graphSchema(): GraphSchema {
-  const run = spawnSync('node', [join(projectRoot, 'skills', 'neo4j-cypher', 'scripts', 'schema.mjs')], { env: { ...process.env, ...neo4jSandboxEnv() }, encoding: 'utf8' });
-  if (run.status !== 0) throw new Error(`reading the companies graph schema failed: ${run.stderr.trim() || run.stdout.trim()}`);
-  return JSON.parse(run.stdout);
+  const output = execFileSync('node', ['skills/neo4j-cypher/scripts/schema.mjs'], { cwd: projectRoot, env: { ...process.env, ...neo4jSandboxEnv() }, encoding: 'utf8' });
+  return JSON.parse(output);
 }
 
 const list = (items: string[]) => (items.length ? items.join(', ') : '(none)');

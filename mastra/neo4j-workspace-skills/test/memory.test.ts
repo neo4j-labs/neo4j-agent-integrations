@@ -75,27 +75,27 @@ describe('NAMS switch', () => {
 
 describe('NAMS memory', () => {
   const config = { apiKey: 'nams_test', logger: { warn: () => {}, error: () => {} } };
-  const hits = [{ content: 'Works at Nordwind Turbines', source: 'long-term' as const, type: 'fact' }];
+  const hits = [{ content: 'Works at New Energy Group', source: 'long-term' as const, type: 'fact' }];
 
   it('makes a thread a NAMS conversation with its first message and saves the turn once', async () => {
     const { client, conversations } = fakeNams();
     const memory = new NamsMemory({ client, config, retrieve: async () => [], trace: async () => {} });
-    const added = await turn(memory, { thread: 'studio-thread', user: 'alice', message: userMessage('I work at Nordwind Turbines.'), answer: 'Noted.' });
+    const added = await turn(memory, { thread: 'studio-thread', user: 'alice', message: userMessage('I work at New Energy Group.'), answer: 'Noted.' });
 
     expect(conversations).toHaveLength(1);
-    expect(conversations[0]).toMatchObject({ userId: 'alice', metadata: { [THREAD_KEY]: 'studio-thread', title: 'I work at Nordwind Turbines.' } });
-    expect(conversations[0].messages.map((m) => [m.role, m.content])).toEqual([['user', 'I work at Nordwind Turbines.'], ['assistant', 'Noted.']]);
+    expect(conversations[0]).toMatchObject({ userId: 'alice', metadata: { [THREAD_KEY]: 'studio-thread', title: 'I work at New Energy Group.' } });
+    expect(conversations[0].messages.map((m) => [m.role, m.content])).toEqual([['user', 'I work at New Energy Group.'], ['assistant', 'Noted.']]);
     expect(added).toEqual({ history: [], system: [] });
   });
 
   it('gives a later turn the thread history and what NAMS recalls about the user', async () => {
     const { client, conversations } = fakeNams();
     const memory = new NamsMemory({ client, config, retrieve: async () => hits, trace: async () => {} });
-    await turn(memory, { thread: 'studio-thread', user: 'alice', message: userMessage('I work at Nordwind Turbines.'), answer: 'Noted.' });
-    const added = await turn(memory, { thread: 'studio-thread', user: 'alice', message: userMessage('Where do I work?'), answer: 'Nordwind Turbines.' });
+    await turn(memory, { thread: 'studio-thread', user: 'alice', message: userMessage('I work at New Energy Group.'), answer: 'Noted.' });
+    const added = await turn(memory, { thread: 'studio-thread', user: 'alice', message: userMessage('Where do I work?'), answer: 'New Energy Group.' });
 
     expect(added.history.map((m) => [m.role, m.threadId, m.content.parts[0]])).toEqual([
-      ['user', 'studio-thread', { type: 'text', text: 'I work at Nordwind Turbines.' }],
+      ['user', 'studio-thread', { type: 'text', text: 'I work at New Energy Group.' }],
       ['assistant', 'studio-thread', { type: 'text', text: 'Noted.' }],
     ]);
     expect(added.system).toEqual([formatMemories(hits)]);

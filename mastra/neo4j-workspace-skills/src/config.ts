@@ -1,16 +1,16 @@
 import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
 
 function findRoot(from = process.cwd()): string {
   for (let dir = from; ; dir = dirname(dir)) {
-    if (existsSync(join(dir, 'skills', 'neo4j-cypher', 'SKILL.md'))) return dir;
+    if (existsSync(`${dir}/skills/neo4j-cypher/SKILL.md`)) return dir;
     if (dirname(dir) === dir) throw new Error(`No skills/neo4j-cypher above ${from}`);
   }
 }
 
 export const projectRoot = findRoot();
 
-const envFile = join(projectRoot, '.env');
+const envFile = `${projectRoot}/.env`;
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const env = (name: string) => process.env[name]?.trim() || undefined;
@@ -51,6 +51,6 @@ export const observationalMemory = () => {
   return { messageTokens };
 };
 
-export const mastraMemoryFile = () => env('MASTRA_MEMORY_DB') ?? join(projectRoot, 'mastra-memory.db');
+export const mastraMemoryFile = () => env('MASTRA_MEMORY_DB') ?? `${projectRoot}/mastra-memory.db`;
 
 export const defaultUserId = () => env('NAMS_USER_ID') ?? 'mastra-demo-user';

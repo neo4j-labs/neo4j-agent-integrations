@@ -24,10 +24,10 @@ for (const kind of parseArgs().sandboxes) {
 
     const query = await run(
       `${SCRIPTS}/query.mjs`,
-      'MATCH (o:Organization {name: $name}) WITH o ORDER BY COUNT { (o)--() } DESC LIMIT 1 MATCH (o)-[:HAS_COMPETITOR]-(c:Organization) RETURN c.name AS competitor LIMIT 3',
-      JSON.stringify({ name: 'Siemens' }),
+      'MATCH (o:Organization {name: $name}) WITH o ORDER BY COUNT { (o)--() } DESC LIMIT 1 MATCH (o)-[:HAS_CATEGORY]->(i:IndustryCategory) RETURN i.name AS category LIMIT 3',
+      JSON.stringify({ name: 'New Energy Group' }),
     );
-    report(query.exitCode === 0 && query.stdout.includes('"competitor"'), 'query.mjs', query.stdout.trim() || query.stderr.trim());
+    report(query.exitCode === 0 && query.stdout.includes('"category"'), 'query.mjs', query.stdout.trim() || query.stderr.trim());
 
     const write = await run(`${SCRIPTS}/query.mjs`, 'CREATE (n:ShouldNotExist) RETURN n');
     report(write.exitCode !== 0 && write.stderr.includes('AccessMode'), 'write rejected', write.stderr.trim());

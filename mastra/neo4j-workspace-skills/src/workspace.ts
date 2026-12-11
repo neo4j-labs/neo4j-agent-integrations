@@ -1,16 +1,14 @@
-import { cpSync, mkdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { cpSync, rmSync } from 'node:fs';
 import { LocalFilesystem, LocalSandbox, Workspace } from '@mastra/core/workspace';
 import { DockerSandbox } from '@mastra/docker';
 import { dockerImage, neo4jSandboxEnv, projectRoot, type SandboxKind } from './config';
 
-export const workspaceDir = join(projectRoot, 'workspace');
+export const workspaceDir = `${projectRoot}/workspace`;
 const CONTAINER_DIR = '/workspace';
 
 export function installSkills(target = workspaceDir) {
-  rmSync(join(target, 'skills'), { recursive: true, force: true });
-  mkdirSync(target, { recursive: true });
-  cpSync(join(projectRoot, 'skills'), join(target, 'skills'), { recursive: true });
+  rmSync(`${target}/skills`, { recursive: true, force: true });
+  cpSync(`${projectRoot}/skills`, `${target}/skills`, { recursive: true });
 }
 
 function createSandbox(kind: SandboxKind) {

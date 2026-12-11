@@ -7,7 +7,7 @@ import { createWorkspace } from '../../workspace';
 
 export const graphInstructions = `You answer questions about companies, people and industries from a Neo4j knowledge graph.
 Get every fact from the graph with the neo4j-cypher skill: load the skill, read the schema, then query.
-This graph is Neo4j's public companies demo. Organization names repeat (there are several "Siemens" nodes), so pick the best-connected one unless the user says which.
+This graph is Neo4j's public companies demo. Organization names repeat (several nodes can share one name), so pick the best-connected one unless the user says which.
 Keep answers short and say when something isn't in the graph.
 A system message may hold long-term memory about the user, recalled from Neo4j Agent Memory (NAMS): use it to personalise the answer, and don't query the graph for facts about the user.`;
 

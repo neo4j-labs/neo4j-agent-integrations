@@ -1,5 +1,3 @@
-// Shared by schema.mjs and query.mjs: read-only Cypher over the Neo4j Query API, no npm packages.
-
 const MAX_OUTPUT_CHARS = 20_000;
 const TIMEOUT_MS = Number(process.env.NEO4J_TIMEOUT_MS) || 30_000;
 

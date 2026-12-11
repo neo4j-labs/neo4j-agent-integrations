@@ -1,18 +1,17 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { neo4jSandboxEnv, projectRoot } from '../src/config';
 import { createWorkspace } from '../src/workspace';
 
-const skillDir = join(projectRoot, 'skills', 'neo4j-cypher');
-const script = (name: string) => join(skillDir, 'scripts', name);
+const skillDir = `${projectRoot}/skills/neo4j-cypher`;
+const script = (name: string) => `${skillDir}/scripts/${name}`;
 const runNode = (args: string[], env: NodeJS.ProcessEnv = {}) =>
   spawnSync('node', args, { env: { PATH: process.env.PATH, ...env }, encoding: 'utf8' });
 
 describe('neo4j-cypher skill', () => {
   it('has spec-valid frontmatter whose name matches the folder', () => {
-    const [, frontmatter] = readFileSync(join(skillDir, 'SKILL.md'), 'utf8').split('---');
+    const [, frontmatter] = readFileSync(`${skillDir}/SKILL.md`, 'utf8').split('---');
     const name = frontmatter.match(/^name: (.+)$/m)?.[1];
     const description = frontmatter.match(/^description: (.+)$/m)?.[1] ?? '';
     expect(name).toBe('neo4j-cypher');

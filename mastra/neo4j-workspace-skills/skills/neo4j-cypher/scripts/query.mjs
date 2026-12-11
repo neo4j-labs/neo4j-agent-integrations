@@ -1,9 +1,7 @@
-#!/usr/bin/env node
-// Runs one read-only Cypher statement: query.mjs '<cypher>' ['<params as JSON>'] [--limit N]
 import { fail, print, runRead } from './neo4j.mjs';
 
 const USAGE = `Usage: node query.mjs '<cypher>' ['<params as JSON>'] [--limit N]
-Example: node query.mjs 'MATCH (o:Organization {name: $name}) RETURN o.name LIMIT 5' '{"name":"Siemens"}'`;
+Example: node query.mjs 'MATCH (o:Organization {name: $name}) RETURN o.name LIMIT 5' '{"name":"New Energy Group"}'`;
 
 const args = process.argv.slice(2);
 const limitAt = args.indexOf('--limit');

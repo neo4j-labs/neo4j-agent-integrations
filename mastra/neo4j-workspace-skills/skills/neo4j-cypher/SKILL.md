@@ -33,12 +33,12 @@ Every query runs in read mode: the database rejects writes, so don't try to crea
 
 ```bash
 node skills/neo4j-cypher/scripts/query.mjs \
-  'MATCH (o:Organization {name: $name})-[:HAS_COMPETITOR]-(c:Organization) RETURN c.name AS competitor LIMIT 10' \
-  '{"name":"Siemens"}'
+  'MATCH (o:Organization {name: $name})-[:HAS_CATEGORY]->(i:IndustryCategory) RETURN i.name AS category LIMIT 10' \
+  '{"name":"New Energy Group"}'
 ```
 
 ```json
-{"rowCount":10,"rows":[{"competitor":"Markforged"},{"competitor":"Invensys"}]}
+{"rowCount":1,"rows":[{"category":"Software Companies"}]}
 ```
 
 See [references/cypher-patterns.md](references/cypher-patterns.md) for counting, paths, text search and duplicate names.

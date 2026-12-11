@@ -1,5 +1,4 @@
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Memory } from '@mastra/memory';
 import { MASTRA_RESOURCE_ID_KEY, MASTRA_THREAD_ID_KEY, RequestContext } from '@mastra/core/request-context';
 import type { MemoryClient } from '@neo4j-labs/agent-memory';
@@ -19,14 +18,14 @@ beforeEach(() => {
   saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
   for (const k of KEYS) delete process.env[k];
   process.env.OPENAI_API_KEY = 'sk-test';
-  process.env.MASTRA_MEMORY_DB = join(tmpdir(), `mastra-memory-test-${process.pid}.db`);
+  process.env.MASTRA_MEMORY_DB = `${tmpdir()}/mastra-memory-test-${process.pid}.db`;
 });
 afterEach(() => {
   for (const k of KEYS) saved[k] === undefined ? delete process.env[k] : (process.env[k] = saved[k]);
 });
 
 const config = { apiKey: 'nams_test', logger: { warn: () => {}, error: () => {} } };
-const hits = [{ content: 'Works at Nordwind Turbines', source: 'long-term' as const, type: 'fact' }];
+const hits = [{ content: 'Works at New Energy Group', source: 'long-term' as const, type: 'fact' }];
 
 const scope = (userId = 'alice', threadId = 'thread-1') => {
   const requestContext = new RequestContext();
@@ -48,8 +47,8 @@ describe('NAMS processor beside Mastra memory', () => {
   it('adds what NAMS recalls and saves the turn, and leaves the thread history to Mastra', async () => {
     const { client, conversations } = fakeNams();
     const processor = createNamsProcessor({ client, config, retrieve: async () => hits, trace: async () => {} });
-    await turn(processor, scope(), 'I work at Nordwind Turbines.', 'Noted.');
-    const added = await turn(processor, scope(), 'Where do I work?', 'Nordwind Turbines.');
+    await turn(processor, scope(), 'I work at New Energy Group.', 'Noted.');
+    const added = await turn(processor, scope(), 'Where do I work?', 'New Energy Group.');
 
     expect(added).toEqual({ history: [], system: [formatMemories(hits)] });
     expect(conversations).toHaveLength(1);
@@ -76,16 +75,16 @@ describe('NAMS memory tools', () => {
     (tool.execute as (input: unknown, context: unknown) => Promise<Record<string, unknown>>)(input, { requestContext });
 
   it('search and graph read the memory of the user on the request, never one named by the model', async () => {
-    const rows = [{ name: 'Siemens', type: 'Organization', mentions: 3, conversations: 2, related: [{ relationship: 'HAS_COMPETITOR', to: 'ABB', type: 'Organization' }] }];
+    const rows = [{ name: 'New Energy Group', type: 'Organization', mentions: 3, conversations: 2, related: [{ relationship: 'HAS_CATEGORY', to: 'Software Companies', type: 'IndustryCategory' }] }];
     const { client, queries } = fakeNams({ rows });
     const searched: unknown[] = [];
     const tools = createNamsTools({ client, config, retrieve: async (_client, who, _conversation, query) => (searched.push([who, query]), hits) });
 
-    expect(await run(tools.memorySearch, { query: 'employer', userId: 'bob' }, scope('alice'))).toEqual({ memories: [{ source: 'long-term', type: 'fact', content: 'Works at Nordwind Turbines' }] });
+    expect(await run(tools.memorySearch, { query: 'employer', userId: 'bob' }, scope('alice'))).toEqual({ memories: [{ source: 'long-term', type: 'fact', content: 'Works at New Energy Group' }] });
     expect(searched).toEqual([[{ userId: 'alice' }, 'employer']]);
 
-    expect(await run(tools.memoryGraph, { entity: ' Siemens ', userId: 'bob' }, scope('alice'))).toEqual({ entities: rows });
-    expect(queries).toEqual([{ cypher: GRAPH_QUERY, params: { userId: 'alice', name: 'Siemens', limit: 15 } }]);
+    expect(await run(tools.memoryGraph, { entity: ' New Energy Group ', userId: 'bob' }, scope('alice'))).toEqual({ entities: rows });
+    expect(queries).toEqual([{ cypher: GRAPH_QUERY, params: { userId: 'alice', name: 'New Energy Group', limit: 15 } }]);
   });
 
   it('the graph query stays inside the conversations of one user', () => {
@@ -97,18 +96,18 @@ describe('NAMS memory tools', () => {
   it('remember writes the fact into the conversation of this thread, for NAMS to extract', async () => {
     const { client, conversations } = fakeNams();
     const tools = createNamsTools({ client, config });
-    expect(await run(tools.memoryRemember, { fact: 'The user covers EV battery suppliers.' }, scope('alice', 'thread-9'))).toMatchObject({ saved: true });
+    expect(await run(tools.memoryRemember, { fact: 'The user follows New Energy Group.' }, scope('alice', 'thread-9'))).toMatchObject({ saved: true });
     expect(conversations).toHaveLength(1);
     expect(conversations[0]).toMatchObject({ userId: 'alice', metadata: { [THREAD_KEY]: 'thread-9' } });
-    expect(conversations[0].messages).toMatchObject([{ role: 'assistant', content: 'Remembered: The user covers EV battery suppliers.', metadata: { namsKind: 'remembered' } }]);
+    expect(conversations[0].messages).toMatchObject([{ role: 'assistant', content: 'Remembered: The user follows New Energy Group.', metadata: { namsKind: 'remembered' } }]);
   });
 
   it('shares the conversation the processor opened for the thread', async () => {
     const { client, conversations } = fakeNams();
     const processor = createNamsProcessor({ client, config, retrieve: async () => [], trace: async () => {} });
     const tools = createNamsTools({ client, config, directory: processor.directory });
-    await turn(processor, scope(), 'Please remember I cover EV battery suppliers.', 'Done.');
-    await run(tools.memoryRemember, { fact: 'The user covers EV battery suppliers.' }, scope());
+    await turn(processor, scope(), 'Please remember I follow New Energy Group.', 'Done.');
+    await run(tools.memoryRemember, { fact: 'The user follows New Energy Group.' }, scope());
     expect(conversations).toHaveLength(1);
     expect(conversations[0].messages).toHaveLength(3);
   });

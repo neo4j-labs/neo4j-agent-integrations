@@ -11,25 +11,25 @@ In both modes the agent has three [memory tools](#memory-tools), and NAMS can ex
 
 ```
 skills/neo4j-cypher/
-  SKILL.md                      when to use it, steps, errors
-  scripts/schema.mjs            node labels + properties, relationship patterns
-  scripts/query.mjs             one read-only Cypher statement with parameters
-  scripts/neo4j.mjs             shared: Query API call, result shaping, output cap
-  references/cypher-patterns.md duplicate names, counting, paths, optional parts
-src/workspace.ts                Workspace = read-only filesystem + sandbox + skills
-src/memory/nams-memory.ts       NamsMemory: a Mastra memory class kept in NAMS
-src/memory/processors.ts        the NAMS processor: recall before the model, save after
-src/memory/tools.ts             memory-search, memory-remember, memory-graph
-src/memory/conversations.ts     which NAMS conversation belongs to which Mastra thread
-src/memory/mastra.ts            Mastra's own Memory on LibSQL, for NAMS_MODE=processors
-src/memory/ontology.ts          the companies ontology, and the switch between it and nams-default
-src/memory/reasoning.ts         each turn saved as a NAMS reasoning trace
-src/memory/rest.ts              NAMS REST calls the SDK does not cover
-src/memory/nams.ts              the NAMS memory, processor and tools, off without a key
-src/memory/scope.ts             scripts: user and thread into Mastra's request context
-src/memory/health.ts            check:nams: key, workspace database, extraction worker
-src/mastra/agents/graph-agents.ts  one agent per sandbox, same instructions
-src/mastra/index.ts             both agents, the Studio user, in-memory traces
+  SKILL.md                            when to use it, steps, errors
+  scripts/schema.mjs                  node labels + properties, relationship patterns
+  scripts/query.mjs                   one read-only Cypher statement with parameters
+  scripts/neo4j.mjs                   shared: Query API call, result shaping, output cap
+  references/cypher-patterns.md       duplicate names, counting, paths, optional parts
+src/workspace.ts                      Workspace = read-only filesystem + sandbox + skills
+src/memory/nams-memory.ts             NamsMemory: a Mastra memory class kept in NAMS
+src/memory/processors.ts              the NAMS processor: recall before the model, save after
+src/memory/tools.ts                   memory-search, memory-remember, memory-graph
+src/memory/conversations.ts           which NAMS conversation belongs to which Mastra thread
+src/memory/mastra.ts                  Mastra's own Memory on LibSQL, for NAMS_MODE=processors
+src/memory/ontology.ts                the companies ontology, and the switch between it and nams-default
+src/memory/reasoning.ts               each turn saved as a NAMS reasoning trace
+src/memory/rest.ts                    NAMS REST calls the SDK does not cover
+src/memory/nams.ts                    the NAMS memory, processor and tools, off without a key
+src/memory/scope.ts                   scripts: user and thread into Mastra's request context
+src/memory/health.ts                  check:nams: key, workspace database, extraction worker
+src/mastra/agents/graph-agents.ts     one agent per sandbox, same instructions
+src/mastra/index.ts                   both agents, the Studio user, in-memory traces
 ```
 
 ## Architecture

@@ -1,5 +1,3 @@
-#!/usr/bin/env node
-// Prints node labels with their properties, and relationship patterns. Labels starting with _ are tool metadata and skipped.
 import { print, runRead } from './neo4j.mjs';
 
 const [schema] = await runRead(`
