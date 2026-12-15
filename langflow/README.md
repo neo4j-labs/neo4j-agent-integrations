@@ -157,7 +157,7 @@ tools.
 2. Open the flow menu again → **Export**, and save the JSON file into this folder's
    [`flows/`](./flows/) directory, for example `flows/neo4j_mcp_agent.json`.
 
-Anyone can then load it with **Upload a flow** on the projects page, after doing steps 1–3.
+Anyone can then [import it](#import-a-saved-flow), from the dashboard or the command line.
 
 What the exported file does **not** contain:
 
@@ -170,27 +170,72 @@ top of the editor to unlock it.
 
 ---
 
-## Ready-made flows
+## Ready-made flow
 
-[`flows/`](./flows/) already contains working flows you can upload instead of building them yourself.
-They are also a fallback during a live demo.
+[`flows/neo4j_mcp_agent.json`](./flows/neo4j_mcp_agent.json) is the flow from steps 4–5, built and
+exported in the dashboard. You can [import it](#import-a-saved-flow) instead of building it yourself. It
+is also a fallback during a live demo.
 
-| File | What it does |
+## Import a saved flow
+
+Whichever option you choose, the OpenAI key (step 2) and the `neo4j` MCP server (step 3) must be set up
+once in your Langflow. Importing a flow does not add them.
+
+| Option | Best for |
 | --- | --- |
-| [`neo4j_mcp_agent.json`](./flows/neo4j_mcp_agent.json) | The flow from steps 4–5, built and exported in the dashboard |
-| [`neo4j_mcp_agent_investments.json`](./flows/neo4j_mcp_agent_investments.json) | The same agent plus a custom "Neo4j Investments" component as a second tool |
-| [`neo4j_text_to_cypher.json`](./flows/neo4j_text_to_cypher.json) | No agent: the model only writes Cypher, and a "Cypher Guard" component checks it with `EXPLAIN` and runs it only if it is read-only |
+| **A. Dashboard** | One flow, no commands |
+| **B. At startup** | Loading every flow in `flows/` in one go |
+| **C. `lfx push`** | Adding or updating one flow while Langflow is running |
 
-All three need steps 1–3 first. Replace them with your own exports from step 6 whenever you like.
+### Option A: Dashboard
+
+On the projects page, click **Upload a flow** and choose the JSON file.
+
+### Option B: Load the folder when Langflow starts
+
+With the environment from step 1 active, go to this `langflow/` folder (the one that contains `flows/`)
+and set one more variable before starting Langflow:
+
+```bash
+export LANGFLOW_SUPERUSER=admin
+export LANGFLOW_SUPERUSER_PASSWORD=choose-a-password   # the same password as in step 1
+export LANGFLOW_LOAD_FLOWS_PATH="$PWD/flows"           # full path to the flows folder
+langflow run
+```
+
+Every `.json` file in `flows/` is then in your project when you log in. If you also
+`export OPENAI_API_KEY=...` before the first start, Langflow saves it as a global variable and you can
+skip step 2.
+
+> **Edits can be lost.** While this variable is set, each restart overwrites a flow with the version in
+> its file if both have the same flow ID, as `neo4j_mcp_agent.json` does. Export your changes first, or
+> run `unset LANGFLOW_LOAD_FLOWS_PATH` after the first import.
+
+### Option C: Push a flow to a running Langflow
+
+`lfx` is installed together with Langflow. Create an API key under **Settings → Langflow API Keys**,
+then run this in a second terminal, from this folder and with the same environment active:
+
+```bash
+export LANGFLOW_URL=http://localhost:7860
+export LANGFLOW_API_KEY=your-langflow-api-key          # not the OpenAI key
+lfx push flows/neo4j_mcp_agent.json
+```
+
+The command prints a link to the flow. Running it again updates the same flow instead of creating a
+copy, so it also replaces any edits made in the dashboard. Add `--dry-run` to preview without changing
+anything.
 
 ## Troubleshooting
 
 | Problem | Fix |
 | --- | --- |
 | Langflow exits with "Set LANGFLOW_SUPERUSER_PASSWORD" | Set it before `langflow run` (step 1) |
+| Login fails with "Incorrect username or password" after you changed `LANGFLOW_SUPERUSER_PASSWORD` | Langflow keeps the password from its first start and ignores a new one. Log in with the original password. |
 | MCP server shows an error instead of "2 tools" | `neo4j-mcp-server` is not installed where Langflow runs. Run `pip install neo4j-mcp-server` in the same environment and restart Langflow. |
-| After uploading a flow: "MCP server 'neo4j' is not configured" | Add the server from step 3, named exactly `neo4j` |
-| The uploaded flow cannot be edited | It was exported while locked. Click the lock icon to unlock it. |
+| An imported flow fails with "Timeout updating tool list" or "MCP server 'neo4j' is not configured" | Add the server from step 3, named exactly `neo4j` |
+| Langflow stops at startup with "No such file or directory: 'flows'" (or another path) | `LANGFLOW_LOAD_FLOWS_PATH` points to a folder that does not exist. Go to the `langflow/` folder and run `export LANGFLOW_LOAD_FLOWS_PATH="$PWD/flows"` again, or run `unset LANGFLOW_LOAD_FLOWS_PATH` to start without loading flows. |
+| The imported flow cannot be edited | It was exported while locked. Click the lock icon to unlock it. |
 | The agent says it has no database tools | **Tool Mode** is off on MCP Tools, or Toolset is not connected to the Agent's **Tools** input |
 | OpenAI 401 error | The API key from step 2 is missing or wrong |
 
