@@ -1,8 +1,12 @@
-import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { execFile, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { neo4jSandboxEnv, projectRoot } from '../src/config';
-import { createWorkspace } from '../src/workspace';
+import { createWorkspace, installSkills } from '../src/workspace';
+
+const execFileAsync = promisify(execFile);
 
 const skillDir = `${projectRoot}/skills/neo4j-cypher`;
 const script = (name: string) => `${skillDir}/scripts/${name}`;
@@ -72,4 +76,36 @@ describe('sandbox environment', () => {
   it('gives the agent no file-writing tools', () => {
     expect(createWorkspace('local').filesystem?.readOnly).toBe(true);
   });
+});
+
+describe('skill install', () => {
+  const installed = (target: string) => `${target}/skills/neo4j-cypher/SKILL.md`;
+
+  it('copies the skills, leaves a current copy alone and replaces a stale one', () => {
+    const target = mkdtempSync(`${tmpdir()}/skills-install-`);
+    installSkills(target);
+    expect(readFileSync(installed(target), 'utf8')).toBe(readFileSync(`${skillDir}/SKILL.md`, 'utf8'));
+
+    utimesSync(installed(target), 0, 0);
+    installSkills(target);
+    expect(statSync(installed(target)).mtimeMs).toBe(0);
+
+    writeFileSync(`${target}/skills/stale.txt`, 'old');
+    installSkills(target);
+    expect(existsSync(`${target}/skills/stale.txt`)).toBe(false);
+    expect(readdirSync(target)).toEqual(['skills']);
+    rmSync(target, { recursive: true, force: true });
+  });
+
+  it('survives several processes installing at once', async () => {
+    const target = mkdtempSync(`${tmpdir()}/skills-install-`);
+    const code = `import { installSkills } from '${projectRoot}/src/workspace.ts'; installSkills(process.argv[1]);`;
+    const runs = await Promise.allSettled(
+      Array.from({ length: 4 }, () => execFileAsync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', code, target], { cwd: projectRoot })),
+    );
+    expect(runs.map((r) => r.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled', 'fulfilled']);
+    expect(readFileSync(installed(target), 'utf8')).toBe(readFileSync(`${skillDir}/SKILL.md`, 'utf8'));
+    expect(readdirSync(target)).toEqual(['skills']);
+    rmSync(target, { recursive: true, force: true });
+  }, 30_000);
 });

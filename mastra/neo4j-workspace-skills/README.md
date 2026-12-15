@@ -127,7 +127,7 @@ Mastra lists the skill in the system message and gives the agent `skill`, `skill
 - **Read only.** Every statement is sent with `accessMode: "Read"`; the server rejects writes (`Neo.ClientError.Statement.AccessMode`). Use a read-only database user as well.
 - **Only the Neo4j settings reach the sandbox.** `LocalSandbox` passes only `PATH` plus the `env` you give it; the Docker container gets only `env`. The OpenAI and NAMS keys stay in the host process. A command can still print the Neo4j password, so give the sandbox a read-only user.
 - **Bounded output.** Rows default to 25 (`--limit` up to 200), embedding vectors are shortened to `[384 numbers]`, and output stops at 20,000 characters.
-- **Clean skills each start.** `installSkills()` copies `skills/` into `workspace/skills/` on start; the agent's filesystem is read-only and the Docker mount is read-only.
+- **Clean skills each start.** On start, `installSkills()` makes `workspace/skills/` match `skills/`. It does nothing when the copy is already current; otherwise it copies into a staging folder and renames it into place, so several processes starting at once (the dev server, `ask`, the test files) don't break each other's copy. The agent's filesystem is read-only and the Docker mount is read-only.
 
 ### Sandboxes
 
@@ -146,7 +146,7 @@ npm install
 npm run check:skill -- --sandbox all   # no model: runs the scripts in each sandbox
 npm run ask -- --sandbox docker "Which industries is Siemens in, and who are three of its competitors?"
 npm run check:nams                  # 0 ok · 1 key rejected or unreachable · 2 extraction stalled · 3 workspace database failing · 4 memory off
-npm run chat -- --sandbox docker --user alice   # a thread NAMS remembers; --thread <id> continues one
+npm run chat -- --sandbox docker --user alice   # a thread NAMS remembers; --thread <id> continues one; lines can be piped in
 npm run check:memory                # session 1 states a fact; a new process and thread recalls it
 npm run reasoning -- --user alice   # the reasoning steps and tool calls NAMS holds for a thread
 npm run ontology -- --preview       # the active ontology against the companies graph; --use companies|default switches
@@ -184,7 +184,7 @@ Two more optional settings: `OPENAI_MODEL` (default `gpt-5.6-luna`) and `SANDBOX
 
 ## Memory (NAMS)
 
-To test all of this step by step, in Studio and from the command line, follow [TESTING.md](./TESTING.md).
+A full run of every check, in both modes and both sandboxes, with the Studio API, the memory tools and NAMS failure.
 
 ```ts
 new Agent({

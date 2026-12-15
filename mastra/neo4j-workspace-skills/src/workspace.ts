@@ -1,4 +1,5 @@
-import { cpSync, rmSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { cpSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
 import { LocalFilesystem, LocalSandbox, Workspace } from '@mastra/core/workspace';
 import { DockerSandbox } from '@mastra/docker';
 import { dockerImage, neo4jSandboxEnv, projectRoot, type SandboxKind } from './config';
@@ -6,9 +7,37 @@ import { dockerImage, neo4jSandboxEnv, projectRoot, type SandboxKind } from './c
 export const workspaceDir = `${projectRoot}/workspace`;
 const CONTAINER_DIR = '/workspace';
 
+const listTree = (dir: string) => (readdirSync(dir, { recursive: true }) as string[]).sort();
+
+function sameTree(source: string, copy: string) {
+  try {
+    const files = listTree(source);
+    const copied = listTree(copy);
+    return (
+      files.length === copied.length &&
+      files.every((path, i) => path === copied[i] && (statSync(`${source}/${path}`).isDirectory() || readFileSync(`${source}/${path}`).equals(readFileSync(`${copy}/${path}`))))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function installSkills(target = workspaceDir) {
-  rmSync(`${target}/skills`, { recursive: true, force: true });
-  cpSync(`${projectRoot}/skills`, `${target}/skills`, { recursive: true });
+  const source = `${projectRoot}/skills`;
+  const installed = `${target}/skills`;
+  if (sameTree(source, installed)) return;
+  const staging = `${target}/.skills-${randomUUID()}`;
+  cpSync(source, staging, { recursive: true });
+  try {
+    if (!sameTree(source, installed)) {
+      rmSync(installed, { recursive: true, force: true });
+      renameSync(staging, installed);
+    }
+  } catch (error) {
+    if (!sameTree(source, installed)) throw error;
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
 }
 
 function createSandbox(kind: SandboxKind) {

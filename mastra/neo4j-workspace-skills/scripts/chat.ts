@@ -15,10 +15,13 @@ console.log(`${sandboxes[0]} sandbox · user ${userId} · memory ${memoryEnabled
 
 const messages: ({ role: 'user'; content: string } | { role: 'assistant'; content: string })[] = [];
 const rl = createInterface({ input: process.stdin, output: process.stdout });
+const prompt = () => process.stdout.write('you › ');
 try {
-  for (;;) {
-    const text = (await rl.question('you › ').catch(() => 'exit')).trim();
+  prompt();
+  for await (const line of rl) {
+    const text = line.trim();
     if (!text || text === 'exit') break;
+    if (!process.stdin.isTTY) console.log(text);
     messages.push({ role: 'user', content: text });
     const startedAt = Date.now();
     const result = await agent.generate(memoryEnabled() ? text : messages, {
@@ -30,6 +33,7 @@ try {
     });
     messages.push({ role: 'assistant', content: result.text });
     console.log(`\nagent › ${result.text}\n[${turnStats(result, startedAt)}]\n`);
+    prompt();
   }
 } finally {
   rl.close();
