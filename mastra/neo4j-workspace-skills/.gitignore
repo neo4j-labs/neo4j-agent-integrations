@@ -1,0 +1,6 @@
+node_modules/
+.env
+.mastra/
+workspace/
+*.db
+*.db-*
