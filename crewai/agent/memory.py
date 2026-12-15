@@ -25,12 +25,18 @@ logger = logging.getLogger(__name__)
 
 try:
     from neo4j_agent_memory import MemoryClient, MemorySettings
-    from neo4j_agent_memory.integrations.crewai import Neo4jCrewMemory, llm_provider_from_crewai
+
     _HAS_NAMS = True
 except ImportError:
     _HAS_NAMS = False
     MemoryClient = None  # type: ignore[assignment,misc]
     MemorySettings = None  # type: ignore[assignment,misc]
+
+try:
+    from neo4j_agent_memory.integrations.crewai import Neo4jCrewMemory, llm_provider_from_crewai
+except ImportError:
+    # neo4j-agent-memory<=0.8.0 imports crewai.memory.memory.Memory, which moved
+    # to crewai.memory.Memory in newer CrewAI releases (e.g. 1.15.52).
     Neo4jCrewMemory = None  # type: ignore[assignment,misc]
     llm_provider_from_crewai = None  # type: ignore[assignment,misc]
 

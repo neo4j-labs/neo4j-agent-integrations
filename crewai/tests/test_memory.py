@@ -94,3 +94,13 @@ def test_build_crew_memory_when_available(monkeypatch):
     mem = build_crew_memory(crew_id="test_crew")
     assert mem is not None
     assert mock_crew_memory_cls.called
+
+
+def test_memory_tools_stay_enabled_without_neo4j_crew_memory(monkeypatch):
+    monkeypatch.setenv("MEMORY_API_KEY", "test_key")
+    monkeypatch.setattr("agent.memory.Neo4jCrewMemory", None)
+    monkeypatch.setattr("agent.memory.get_memory_client", lambda: MagicMock())
+
+    assert is_memory_configured() is True
+    assert len(get_memory_tools()) == 3
+    assert build_crew_memory(crew_id="test_crew") is None
