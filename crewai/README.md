@@ -86,6 +86,8 @@ The custom tools expect the Companies/News schema. They may correctly produce no
 
 [`agent/memory.py`](agent/memory.py) adds `search_memory`, `save_memory_fact`, and `get_preferences` when NAMS is configured. Use it to retrieve prior context, persist verified findings, and apply stored report preferences. It is optional; graph exploration works without it.
 
+On newer CrewAI releases (such as `1.15.52`), `crewai.memory.memory` was replaced by `crewai.memory.Memory`, so `neo4j-agent-memory<=0.8.0` does not expose `Neo4jCrewMemory`. The explicit NAMS tools (`search_memory`, `save_memory_fact`, and `get_preferences`) remain enabled, while `build_crew_memory()` returns `None`.
+
 ## Use Cases and Example Questions
 
 Start with a schema-aware question. The agent can inspect the graph through local MCP before answering.
